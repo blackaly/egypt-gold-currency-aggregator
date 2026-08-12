@@ -1,6 +1,6 @@
 # Getting Started: Egypt Gold Currency Aggregator
 
-This document provides step-by-step instructions to set up, build, deploy, and run the **`gold-and-currency-tracker`** (Application: `GoldandUSDPrices`) on both **Linux** and **Windows** environments.
+This document provides step-by-step instructions to set up, build, deploy, and run the **`egypt-gold-currency-aggregator`** (Application: `GoldandUSDPrices`) on both **Linux** and **Windows** environments.
 
 ---
 
