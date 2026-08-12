@@ -1,0 +1,11 @@
+/*EATE FUNCTION Main() RETURNS BOOLE*/
+	BEGIN
+
+		IF Environment.Variables.Data.Place = 'all' THEN
+			SET Environment.Variables.Data.counter = Environment.Variables.Data.counter + 1;
+		END IF;
+
+		
+		
+		RETURN TRUE;
+	END;

@@ -1,0 +1,52 @@
+CREATE COMPUTE MODULE GoldandUSDPrices_MSG_Compute
+
+    CREATE FUNCTION Main() RETURNS BOOLEAN
+    BEGIN
+
+        IF Environment.Variables.Data.Place = 'all' THEN
+
+            DECLARE TYPE CHARACTER;
+
+            SET TYPE =
+                Environment.Variables.Data.Gold[
+                    Environment.Variables.Data.counter
+                ];
+
+            SET Environment.Variables.Data.AllData[
+                    Environment.Variables.Data.counter
+                ].{TYPE} = InputRoot.JSON.Data;
+
+
+            SET Environment.Variables.Data.counter =
+                Environment.Variables.Data.counter + 1;
+
+
+            -- All 3 APIs completed
+            IF Environment.Variables.Data.counter > 3 THEN
+
+                SET OutputRoot.JSON.Data[] =
+                    Environment.Variables.Data.AllData[];
+
+                PROPAGATE TO TERMINAL 'out';
+
+                RETURN FALSE;
+
+            END IF;
+
+
+            -- More APIs remain
+            PROPAGATE TO TERMINAL 'out1';
+
+            RETURN FALSE;
+
+        END IF;
+
+
+        -- Normal single API request
+        SET OutputRoot = InputRoot;
+
+        RETURN TRUE;
+
+    END;
+
+END MODULE;

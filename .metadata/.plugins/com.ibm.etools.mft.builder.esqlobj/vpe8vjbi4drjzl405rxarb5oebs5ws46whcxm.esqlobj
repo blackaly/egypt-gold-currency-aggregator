@@ -1,0 +1,26 @@
+/*EATE FUNCTION Main() RETURNS BOOLE*/
+	BEGIN
+		
+		IF Environment.Variables.Data.Place = 'all' THEN
+
+		DECLARE TYPE CHARACTER '';
+		SET TYPE = Environment.Variables.Data.Gold[Environment.Variables.Data.counter];
+		SET Environment.Variables.Data.AllData[Environment.Variables.Data.counter].{TYPE} = InputRoot.JSON.Data;
+
+		
+			SET Environment.Variables.Data.counter = Environment.Variables.Data.counter + 1;
+			
+			IF Environment.Variables.Data.counter > 3 THEN
+				SET OutputRoot.JSON.Data[] = Environment.Variables.Data.AllData[];
+				RETURN FALSE;
+			END IF;
+			
+			PROPAGATE TO TERMINAL 'out1';
+		END IF;
+		
+		IF CARDINALITY(Environment.Variables.Data.AllData[]) = 0 THEN
+			SET OutputRoot = InputRoot;
+		END IF;		
+		
+		RETURN TRUE;
+	END;

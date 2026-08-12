@@ -1,0 +1,21 @@
+CREATE COMPUTE MODULE GoldandUSDPrices_MSG_Compute
+	CREATE FUNCTION Main() RETURNS BOOLEAN
+	BEGIN
+
+		DECLARE TYPE CHARACTER '';
+		SET TYPE = Environment.Variables.Data.Gold[Environment.Variables.Data.counter];
+		SET Environment.Variables.Data.AllData[Environment.Variables.Data.counter].{TYPE} = InputRoot.JSON.Data;
+
+		IF Environment.Variables.Data.Place = 'all' THEN
+			SET Environment.Variables.Data.counter = Environment.Variables.Data.counter + 1;
+			
+			IF Environment.Variables.Data.counter > 3 THEN
+				OutputRoot.JSON.Data = Environment.Variables.Data.AllData;
+			
+			PROPAGATE TO TERMINAL 'out1';
+		END IF;
+		
+		
+		RETURN TRUE;
+	END;
+END MODULE;

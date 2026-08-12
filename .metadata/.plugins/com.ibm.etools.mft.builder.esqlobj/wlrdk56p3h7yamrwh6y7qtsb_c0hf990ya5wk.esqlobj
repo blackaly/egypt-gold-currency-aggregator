@@ -1,0 +1,28 @@
+/*EATE FUNCTION Main() RETURNS BOOLE*/
+	BEGIN
+		-- Construct Consolidated Output JSON
+		SET OutputRoot.HTTPReplyHeader."Content-Type" = 'application/json; charset=utf-8';
+		SET OutputRoot.JSON.Data.status = 'success';
+		SET OutputRoot.JSON.Data.mode = 'scatter-gather';
+		SET OutputRoot.JSON.Data.timestamp = CAST(CURRENT_TIMESTAMP AS CHARACTER FORMAT 'yyyy-MM-dd HH:mm:ss');
+
+		-- Check if group replies are available from Group Complete node
+		IF EXISTS(InputRoot.ComIbmGroupComplete.Group.Replies.*[]) THEN
+			DECLARE ptrReply REFERENCE TO InputRoot.ComIbmGroupComplete.Group.Replies.*[1];
+			WHILE LASTMOVE(ptrReply) DO
+				DECLARE folderName CHARACTER FIELDNAME(ptrReply);
+				IF ptrReply.Reply.Root.JSON.Data IS NOT NULL THEN
+					SET OutputRoot.JSON.Data.sources.{folderName} = ptrReply.Reply.Root.JSON.Data;
+				ELSEIF ptrReply.Reply.Root.BLOB.BLOB IS NOT NULL THEN
+					SET OutputRoot.JSON.Data.sources.{folderName}.status = 'received_blob';
+				END IF;
+				MOVE ptrReply NEXTSIBLING;
+			END WHILE;
+		ELSE
+			-- Fallback copy
+			SET OutputRoot.JSON.Data.payload = InputRoot.*[<];
+		END IF;
+
+		RETURN TRUE;
+	END;
+

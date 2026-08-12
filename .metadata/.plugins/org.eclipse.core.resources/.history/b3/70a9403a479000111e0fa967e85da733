@@ -1,0 +1,401 @@
+import java.io.ByteArrayInputStream;
+
+import java.io.ByteArrayOutputStream;
+import java.util.zip.GZIPInputStream;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ibm.broker.javacompute.MbJavaComputeNode;
+import com.ibm.broker.plugin.MbElement;
+import com.ibm.broker.plugin.MbException;
+import com.ibm.broker.plugin.MbJSON;
+import com.ibm.broker.plugin.MbMessage;
+import com.ibm.broker.plugin.MbMessageAssembly;
+import com.ibm.broker.plugin.MbOutputTerminal;
+import com.ibm.broker.plugin.MbUserException;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
+import org.jsoup.select.Elements;
+import java.util.*; 
+
+public class GoldandUSDPrices_MSG_JavaCompute extends MbJavaComputeNode {
+
+    @Override
+    public void evaluate(MbMessageAssembly inAssembly) throws MbException {
+
+        MbOutputTerminal out = getOutputTerminal("out");
+
+        MbMessage inMessage = inAssembly.getMessage();
+
+        try {
+
+        	
+            
+        	MbElement placeElement = inAssembly.getGlobalEnvironment()
+        	        .getRootElement()
+        	        .getFirstElementByPath("/Variables/HTTP/QueryString/place");
+
+        	  String place = placeElement.getValueAsString().trim();
+        	  //String placeValue = place.replaceFirst("^=", "");
+        	
+        	  
+        	  if ("all".equals(place)) {
+
+        		    //String hi = "Hello World";
+
+        		  MbElement counterElement = inAssembly.getGlobalEnvironment()
+        			        .getRootElement()
+        			        .getFirstElementByPath("/Variables/Data/counter");
+
+        			int counter = Integer.parseInt(counterElement.getValueAsString());
+        			
+        			MbElement[] env = inAssembly.getGlobalEnvironment()
+        			        .getRootElement()
+        			        .getAllElementsByPath("/Variables/Data/Gold");
+
+        		    place = env[counter - 1].getValueAsString().trim();
+        		}
+        	
+        	
+            String html = decompress(inMessage);
+
+            PriceParser parser = ParserFactory.getParser(place);
+
+            List<GoldPrice> prices = parser.parse(html);
+            MbMessage outMessage = new MbMessage();
+
+            JsonBuilder.build(outMessage, prices);
+            
+            // Propagate
+            out.propagate(new MbMessageAssembly(inAssembly, outMessage));
+
+        } catch (Exception e) {
+            throw new MbUserException(
+                    this,
+                    "evaluate()",
+                    "",
+                    "",
+                    e.getMessage(),
+                    null);
+        }
+    }
+
+    private String decompress(MbMessage inMessage) throws Exception {
+
+        MbElement blob =
+            inMessage.getRootElement()
+                .getFirstElementByPath("/BLOB/BLOB");
+
+        if (blob == null) {
+            throw new Exception("Input message does not contain a BLOB.");
+        }
+
+        byte[] data = (byte[]) blob.getValue();
+
+        // Check GZIP magic bytes: 1F 8B
+        boolean isGzip =
+            data.length >= 2 &&
+            (data[0] & 0xFF) == 0x1F &&
+            (data[1] & 0xFF) == 0x8B;
+
+        if (!isGzip) {
+            return new String(data, "UTF-8");
+        }
+
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+
+        try (
+            ByteArrayInputStream bis = new ByteArrayInputStream(data);
+            GZIPInputStream gis = new GZIPInputStream(bis)
+        ) {
+            byte[] buffer = new byte[8192];
+            int len;
+
+            while ((len = gis.read(buffer)) != -1) {
+                bos.write(buffer, 0, len);
+            }
+        }
+
+        return bos.toString("UTF-8");
+    }
+    @Override
+    public void onPreSetupValidation() throws MbException {
+    }
+
+    @Override
+    public void onSetup() throws MbException {
+    }
+
+    @Override
+    public void onStart() throws MbException {
+    }
+
+    @Override
+    public void onStop(boolean wait) throws MbException {
+    }
+
+    @Override
+    public void onTearDown() throws MbException {
+    }
+}
+
+
+class GoldPrice {
+	
+	private String name;
+	private double buy;
+	private double sell;
+	
+	public GoldPrice(String name, double buy, double sell) {
+		this.name = name;
+		this.buy = buy;
+		this.sell = sell;
+	}
+	
+	public String getName() {return name;}
+	public double getBuy() {return buy;}
+	public double getSell() {return sell;}
+}
+
+
+class EDahabParser implements PriceParser {
+
+	@Override
+	public List<GoldPrice> parse(String html) throws Exception {
+		
+		
+		List<GoldPrice> result = new ArrayList<>();
+
+        Document doc = Jsoup.parse(html);
+
+        Elements rows = doc.select("div.price-item");
+
+        for (Element row : rows) {
+
+            Element nameElement =
+                    row.selectFirst("span.font-medium");
+
+            if (nameElement == null) {
+                continue;
+            }
+
+            String name = nameElement.text().trim();
+
+            Elements values =
+                    row.select("span.number-font");
+
+            if (values.size() == 2) {
+
+                // Buy / Sell
+                double sell =
+                        Double.parseDouble(values.get(0).text().trim());
+
+                double buy =
+                        Double.parseDouble(values.get(1).text().trim());
+
+                result.add(
+                    new GoldPrice(name, buy, sell)
+                );
+
+            } else if (values.size() == 1) {
+
+                // Gold coin / Ounce
+                double value =
+                        Double.parseDouble(values.get(0).text().trim());
+
+                result.add(
+                    new GoldPrice(name, value, -1)
+                );
+            }
+        }
+
+        return result;
+	}
+	
+}
+
+class GoldNetTrading implements PriceParser {
+
+	@Override
+	public List<GoldPrice> parse(String html) throws Exception {	
+		
+		List<GoldPrice> result = new ArrayList<>();
+        Document doc = Jsoup.parse(html);
+        
+        String json = doc.body().text();
+        
+        String name = "24k";
+        String ask = json.replaceAll(
+        	    ".*\"askPrice\":\"([^\"]+)\".*",
+        	    "$1"
+        	);
+
+        	String bid = json.replaceAll(
+        	    ".*\"bidPrice\":\"([^\"]+)\".*",
+        	    "$1"
+        	);
+
+        	double sell = Double.parseDouble(ask);
+        	double buy = Double.parseDouble(bid);
+        
+        result.add(new GoldPrice(name, buy, sell));
+
+        return result;
+	}
+	
+}
+
+class BTCGoldPrice implements PriceParser {
+
+	@Override
+	public List<GoldPrice> parse(String html) throws Exception {	
+		
+		List<GoldPrice> result = new ArrayList<>();
+        Document doc = Jsoup.parse(html);
+        
+        String json = doc.body().text();
+        
+        ObjectMapper mapper = new ObjectMapper();
+        JsonNode root = mapper.readTree(json);
+        JsonNode prices = root.get("d");
+
+        for (JsonNode price : prices) {
+
+            String name = price.get("name").asText();
+
+            if ("24k/E".equalsIgnoreCase(name) || "21k/E".equalsIgnoreCase(name) || "1 Gold PoundE".equalsIgnoreCase(name)) {
+
+                double sell = price.get("ask").asDouble();
+                double buy = price.get("bid").asDouble();
+
+                result.add(new GoldPrice(name, buy, sell));
+                
+                if(result.size() == 3) break;
+            }
+        }	
+    	return result;
+	}
+	
+}
+
+class GoldBullionParser implements PriceParser {
+
+	@Override
+	public List<GoldPrice> parse(String html) {
+		// TODO Auto-generated method stub
+		List<GoldPrice> prices = new ArrayList<>();
+		
+		Document doc = Jsoup.parse(html);
+		Elements rows = doc.select("div.prices-table table tr");
+		
+		for(Element row: rows) {
+			if(row.hasClass("header"))
+				continue;
+			
+			Elements td = row.select("td");
+			
+			if(td.size() < 3) 
+				continue;
+			
+			String name = td.get(0).ownText().trim();
+			double buy  = Double.parseDouble(td.get(1).text());
+			double sell = Double.parseDouble(td.get(2).text());
+			
+			prices.add(new GoldPrice(name, buy, sell));
+		}
+
+		return prices;
+	}
+	
+}
+
+class ParserFactory {
+	
+	public static PriceParser getParser(String source) {
+		switch(source.toLowerCase()) {
+			case "goldbullion":
+				return new GoldBullionParser();
+			case "edahab":
+				return new EDahabParser();
+			case "goldnettrading":
+				return new GoldNetTrading();
+			case "btc":
+				return new BTCGoldPrice();
+			
+			default:
+				 throw new IllegalArgumentException(
+	                        "Unknown parser: " + source);
+		}
+	}
+}
+
+interface PriceParser {
+	List<GoldPrice> parse(String html) throws Exception;
+}
+
+
+
+class JsonBuilder {
+
+    public static void build(
+            MbMessage outMessage,
+            String source,
+            List<GoldPrice> prices) throws Exception {
+
+        MbElement jsonRoot =
+                outMessage.getRootElement()
+                          .createElementAsFirstChild(
+                              MbJSON.PARSER_NAME);
+
+        MbElement data =
+                jsonRoot.createElementAsLastChild(
+                    MbElement.TYPE_NAME,
+                    MbJSON.DATA_ELEMENT_NAME,
+                    null);
+
+        MbElement sourceElement =
+                data.createElementAsLastChild(
+                    MbElement.TYPE_NAME,
+                    source,
+                    null);
+
+        MbElement array =
+                sourceElement.createElementAsLastChild(
+                    MbElement.TYPE_NAME,
+                    "prices",
+                    null);
+
+        for (GoldPrice p : prices) {
+
+            MbElement item =
+                    array.createElementAsLastChild(
+                        MbElement.TYPE_NAME,
+                        MbJSON.ARRAY_ITEM_NAME,
+                        null);
+
+            item.createElementAsLastChild(
+                MbElement.TYPE_NAME_VALUE,
+                "name",
+                p.getName());
+
+            item.createElementAsLastChild(
+                MbElement.TYPE_NAME_VALUE,
+                "buy",
+                p.getBuy());
+
+            item.createElementAsLastChild(
+                MbElement.TYPE_NAME_VALUE,
+                "sell",
+                p.getSell());
+        }
+    }
+}
+
+
+
+
+
+
+
+

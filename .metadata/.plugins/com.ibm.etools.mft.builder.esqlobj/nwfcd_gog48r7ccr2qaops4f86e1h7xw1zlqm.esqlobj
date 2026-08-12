@@ -1,0 +1,72 @@
+/*EATE FUNCTION Main() RETURNS BOOLE*/
+	BEGIN
+		-- Check if aggregated 'all' mode is running
+		IF Environment.Variables.Data.isLoop = TRUE THEN
+			DECLARE currentType CHARACTER '';
+			DECLARE currentCounter INTEGER Environment.Variables.Data.counter;
+
+			SET currentType = LOWER(TRIM(Environment.Variables.Data.Gold[currentCounter]));
+
+			DECLARE pTotal INTEGER CARDINALITY(InputRoot.JSON.Data.prices.*[]);
+			DECLARE pIdx INTEGER 1;
+			WHILE pIdx <= pTotal DO
+				SET Environment.Variables.Data.AllData.{currentType}.prices.Item[pIdx] = InputRoot.JSON.Data.prices.*[pIdx];
+				SET pIdx = pIdx + 1;
+			END WHILE;
+
+			IF EXISTS(InputRoot.JSON.Data.currencies.*[]) THEN
+				DECLARE cTotal INTEGER CARDINALITY(InputRoot.JSON.Data.currencies.*[]);
+				DECLARE cIdx INTEGER 1;
+				WHILE cIdx <= cTotal DO
+					SET Environment.Variables.Data.AllData.{currentType}.currencies.Item[cIdx] = InputRoot.JSON.Data.currencies.*[cIdx];
+					SET cIdx = cIdx + 1;
+				END WHILE;
+			END IF;
+
+			SET Environment.Variables.Data.counter = currentCounter + 1;
+
+			IF Environment.Variables.Data.counter > Environment.Variables.Data.totalCount THEN
+				SET OutputRoot.HTTPReplyHeader."Content-Type" = 'application/json; charset=utf-8';
+				SET OutputRoot.JSON.Data.status = 'success';
+				SET OutputRoot.JSON.Data.mode = 'all';
+				SET OutputRoot.JSON.Data.totalSources = Environment.Variables.Data.totalCount;
+				SET OutputRoot.JSON.Data.timestamp = CAST(CURRENT_TIMESTAMP AS CHARACTER FORMAT 'yyyy-MM-dd HH:mm:ss');
+
+				DECLARE srcIdx INTEGER 1;
+				WHILE srcIdx <= Environment.Variables.Data.totalCount DO
+					DECLARE srcName CHARACTER LOWER(TRIM(Environment.Variables.Data.Gold[srcIdx]));
+
+					DECLARE itemTotal INTEGER CARDINALITY(Environment.Variables.Data.AllData.{srcName}.prices.Item[]);
+					DECLARE itemIdx INTEGER 1;
+					WHILE itemIdx <= itemTotal DO
+						SET OutputRoot.JSON.Data.sources.{srcName}.prices.Item[itemIdx] = Environment.Variables.Data.AllData.{srcName}.prices.Item[itemIdx];
+						SET itemIdx = itemIdx + 1;
+					END WHILE;
+					SET OutputRoot.JSON.Data.sources.{srcName}.prices TYPE = JSON.Array;
+
+					IF EXISTS(Environment.Variables.Data.AllData.{srcName}.currencies.Item[]) THEN
+						DECLARE currTotal INTEGER CARDINALITY(Environment.Variables.Data.AllData.{srcName}.currencies.Item[]);
+						DECLARE currIdx INTEGER 1;
+						WHILE currIdx <= currTotal DO
+							SET OutputRoot.JSON.Data.sources.{srcName}.currencies.Item[currIdx] = Environment.Variables.Data.AllData.{srcName}.currencies.Item[currIdx];
+							SET currIdx = currIdx + 1;
+						END WHILE;
+						SET OutputRoot.JSON.Data.sources.{srcName}.currencies TYPE = JSON.Array;
+					END IF;
+
+					SET srcIdx = srcIdx + 1;
+				END WHILE;
+
+				RETURN TRUE;
+			END IF;
+
+			PROPAGATE TO TERMINAL 'out1';
+			RETURN FALSE;
+		END IF;
+
+		SET OutputRoot = InputRoot;
+		SET OutputRoot.HTTPReplyHeader."Content-Type" = 'application/json; charset=utf-8';
+
+		RETURN TRUE;
+	END;
+

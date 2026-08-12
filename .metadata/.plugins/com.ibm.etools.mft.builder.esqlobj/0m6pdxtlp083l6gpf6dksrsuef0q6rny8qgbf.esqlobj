@@ -1,0 +1,105 @@
+/*EATE FUNCTION Main() RETURNS BOOLE*/
+	BEGIN
+		-- Check if we are in loop execution for 'all' mode
+		IF Environment.Variables.Data.isLoop = TRUE THEN
+			DECLARE currentTarget CHARACTER '';
+			DECLARE currentCounter INTEGER Environment.Variables.Data.counter;
+
+			SET currentTarget = LOWER(TRIM(Environment.Variables.Data.Gold[currentCounter]));
+
+			IF currentTarget = 'btc' THEN
+				SET OutputLocalEnvironment.Destination.HTTP.RequestURL = BTC;
+			ELSEIF currentTarget = 'edahab' THEN
+				SET OutputLocalEnvironment.Destination.HTTP.RequestURL = EDAHAB;
+			ELSEIF currentTarget = 'goldbullion' THEN
+				SET OutputLocalEnvironment.Destination.HTTP.RequestURL = GOLDBULLIONEG;
+			ELSEIF currentTarget = 'goldnettrading' THEN
+				SET OutputLocalEnvironment.Destination.HTTP.RequestURL = GOLDNETTRADING;
+			END IF;
+
+			SET OutputRoot.HTTPRequestHeader."User-Agent" = 'Mozilla/5.0 (ACE Gold Tracker)';
+			SET OutputRoot.HTTPRequestHeader."Accept" = '*/*';
+
+			RETURN TRUE;
+		END IF;
+
+
+		DECLARE qs CHARACTER InputRoot.HTTPInputHeader."X-Query-String";
+		DECLARE rawPlace CHARACTER '';
+
+		IF InputLocalEnvironment.HTTP.Input.QueryString.place IS NOT NULL THEN
+			SET rawPlace = InputLocalEnvironment.HTTP.Input.QueryString.place;
+		ELSEIF qs IS NOT NULL AND POSITION('place=' IN LOWER(qs)) > 0 THEN
+			DECLARE startPos INTEGER POSITION('place=' IN LOWER(qs)) + 6;
+			DECLARE subQs CHARACTER SUBSTRING(qs FROM startPos);
+			IF POSITION('&' IN subQs) > 0 THEN
+				SET rawPlace = SUBSTRING(subQs BEFORE '&');
+			ELSE
+				SET rawPlace = subQs;
+			END IF;
+		END IF;
+
+		SET rawPlace = LOWER(TRIM(rawPlace));
+
+		IF rawPlace IS NULL OR rawPlace = '' THEN
+			SET OutputRoot.HTTPReplyHeader."Content-Type" = 'application/json; charset=utf-8';
+			SET OutputRoot.HTTPReplyHeader."X-Original-HTTP-Status-Code" = 400;
+			SET OutputRoot.JSON.Data.status = 'error';
+			SET OutputRoot.JSON.Data.statusCode = 400;
+			SET OutputRoot.JSON.Data.error = 'MissingParameter';
+			SET OutputRoot.JSON.Data.message = 'Missing required query parameter: place. Supported values: btc, edahab, goldbullion, goldnettrading, all';
+			SET OutputRoot.JSON.Data.timestamp = CAST(CURRENT_TIMESTAMP AS CHARACTER FORMAT 'yyyy-MM-dd HH:mm:ss');
+			PROPAGATE TO TERMINAL 'out1';
+			RETURN FALSE;
+		END IF;
+
+		IF rawPlace NOT IN ('btc', 'edahab', 'goldbullion', 'goldnettrading', 'all') THEN
+			SET OutputRoot.HTTPReplyHeader."Content-Type" = 'application/json; charset=utf-8';
+			SET OutputRoot.HTTPReplyHeader."X-Original-HTTP-Status-Code" = 400;
+			SET OutputRoot.JSON.Data.status = 'error';
+			SET OutputRoot.JSON.Data.statusCode = 400;
+			SET OutputRoot.JSON.Data.error = 'InvalidParameter';
+			SET OutputRoot.JSON.Data.message = 'Invalid place parameter: ' || rawPlace || '. Supported values: btc, edahab, goldbullion, goldnettrading, all';
+			SET OutputRoot.JSON.Data.timestamp = CAST(CURRENT_TIMESTAMP AS CHARACTER FORMAT 'yyyy-MM-dd HH:mm:ss');
+			PROPAGATE TO TERMINAL 'out1';
+			RETURN FALSE;
+		END IF;
+
+		-- Store validated place in Environment
+		SET Environment.Variables.HTTP.QueryString.place = rawPlace;
+		SET Environment.Variables.Data.Place = rawPlace;
+
+		IF rawPlace = 'btc' THEN
+			SET Environment.Variables.Data.isLoop = FALSE;
+			SET OutputLocalEnvironment.Destination.HTTP.RequestURL = BTC;
+
+		ELSEIF rawPlace = 'edahab' THEN
+			SET Environment.Variables.Data.isLoop = FALSE;
+			SET OutputLocalEnvironment.Destination.HTTP.RequestURL = EDAHAB;
+
+		ELSEIF rawPlace = 'goldbullion' THEN
+			SET Environment.Variables.Data.isLoop = FALSE;
+			SET OutputLocalEnvironment.Destination.HTTP.RequestURL = GOLDBULLIONEG;
+
+		ELSEIF rawPlace = 'goldnettrading' THEN
+			SET Environment.Variables.Data.isLoop = FALSE;
+			SET OutputLocalEnvironment.Destination.HTTP.RequestURL = GOLDNETTRADING;
+
+		ELSEIF rawPlace = 'all' THEN
+			SET Environment.Variables.Data.isLoop = TRUE;
+			SET Environment.Variables.Data.Gold[1] = 'btc';
+			SET Environment.Variables.Data.Gold[2] = 'edahab';
+			SET Environment.Variables.Data.Gold[3] = 'goldbullion';
+			SET Environment.Variables.Data.Gold[4] = 'goldnettrading';
+			SET Environment.Variables.Data.totalCount = 4;
+			SET Environment.Variables.Data.counter = 1;
+
+			SET OutputLocalEnvironment.Destination.HTTP.RequestURL = BTC;
+		END IF;
+
+		SET OutputRoot.HTTPRequestHeader."User-Agent" = 'Mozilla/5.0 (ACE Gold Tracker)';
+		SET OutputRoot.HTTPRequestHeader."Accept" = '*/*';
+
+		RETURN TRUE;
+	END;
+

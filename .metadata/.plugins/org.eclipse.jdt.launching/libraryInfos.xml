@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<libraryInfos>
+    <libraryInfo home="/home/ajin/Downloads/ace-13.0.8.0/common/java17" version="17.0.19"/>
+    <libraryInfo home="/home/ajin/Downloads/ace-13.0.8.0/common/jdk" version="1.8.0_491">
+        <bootpath>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/amd64/compressedrefs/jclSC180/vm.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/se-service.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/math.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/ibmorb.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/ibmorbapi.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/ibmcfw.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/ibmpkcs.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/ibmcertpathfw.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/ibmjgssfw.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/ibmjssefw.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/ibmsaslfw.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/ibmjcefw.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/ibmjgssprovider.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/ibmjsseprovider2.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/ibmcertpathprovider.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/xmldsigfw.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/xml.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/charsets.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/resources.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/rt.jar"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/dataaccess.jar"/>
+        </bootpath>
+        <extensionDirs>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/fips140-2/lib/ext"/>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/ext"/>
+        </extensionDirs>
+        <endorsedDirs>
+            <entry path="/home/ajin/Downloads/ace-13.0.8.0/common/jdk/jre/lib/endorsed"/>
+        </endorsedDirs>
+    </libraryInfo>
+    <libraryInfo home="/usr/lib/jvm/java-21-openjdk-amd64" version="21.0.12"/>
+</libraryInfos>
