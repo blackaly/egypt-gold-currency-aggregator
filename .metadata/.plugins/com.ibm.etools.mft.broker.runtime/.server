@@ -1,2 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<IntegrationServerConnectionParameters Version="13.0.0" serverIpcSocket="/tmp/0f3d357e-c1b8-426a-ad1c-7874ed5d7a11.uds" serverName="TEST_SERVER" serverWorkDir="/home/ajin/IBM/ACET13/workspace/TEST_SERVER" sslIncludeProtocols="SSL_TLSv2" sslTrustStorePath="/home/ajin/.iib/iibTrustStore.jks" useSsl="true" xmlns="http://www.ibm.com/xmlns/prod/ace/13"/>

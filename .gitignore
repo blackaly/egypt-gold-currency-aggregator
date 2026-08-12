@@ -4,6 +4,7 @@ TEST_SERVER1/
 GeneratedBarFiles/                                                       
 ConcurrentRequests/
 .metadata/
+.metadata/*
 
 *.class                                                                  
 bin/                                                                     

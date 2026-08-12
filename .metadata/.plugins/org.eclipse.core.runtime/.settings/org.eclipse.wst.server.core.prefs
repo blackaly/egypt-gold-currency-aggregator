@@ -1,2 +1,0 @@
-eclipse.preferences.version=1
-runtimes=<?xml version\="1.0" encoding\="UTF-8" standalone\="no"?>\n<runtimes>\n  <runtime id\="com.ibm.ws.ast.st.runtime.v61.mb" id-set\="true" location\="/home/ajin/Downloads/ace-13.0.8.0/tools/runtimes/mb_v61_stub" locked\="true" name\="WebSphere Message Broker stub" runtime-type-id\="com.ibm.ws.ast.st.runtime.v61.mb" stub\="true" timestamp\="0"/>\n</runtimes>\n
