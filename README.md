@@ -65,7 +65,7 @@ ibmint deploy \
 
 #### Step 6: Start the Integration Server
 ```bash
-IntegrationServer --name TEST_SERVER --work-dir /home/ajin/IBM/ACET13/workspace/TEST_SERVER
+IntegrationServer --name TEST_SERVER --work-dir /home/user/IBM/ACET13/workspace/TEST_SERVER
 ```
 
 ---
