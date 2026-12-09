@@ -155,8 +155,9 @@ for ($i = 0; $i -lt $certs.Count; $i++) {
     Note ("  Subject : {0}" -f $c.Subject)
     Note ("  Issuer  : {0}" -f $c.Issuer)
     Note ("  Valid   : {0} .. {1}" -f $c.NotBefore, $c.NotAfter)
-    Note ("  Serial  : {0:X}" -f [BitConverter]::ToInt64($c.GetSerialNumber(), 0))
-    Note ("  SHA256  : {0}" -f (($c.GetCertHashString() -split '' | ForEach-Object { $_ }) -join ''))
+    Note ("  Serial  : {0}" -f (($c.GetSerialNumber() | ForEach-Object { $_.ToString('X2') }) -join ''))
+    $sha256 = [Security.Cryptography.SHA256]::Create().ComputeHash($c.RawData)
+    Note ("  SHA256  : {0}" -f (($sha256 | ForEach-Object { $_.ToString('X2') }) -join ':'))
 }
 
 # ------------------------------------- 4. write PEM files + password file
@@ -173,11 +174,6 @@ try {
         $pem = "-----BEGIN CERTIFICATE-----`r`n" + ($lines -join "`r`n") + "`r`n-----END CERTIFICATE-----`r`n"
         [IO.File]::WriteAllText((Join-Path $tmp ("chain-{0:D2}.pem" -f $i)), $pem)
     }
-
-    # keytool reads the password from this file via -storepass:file, so it never
-    # appears in the process list (Get-Process / Task Manager).
-    $passFile = Join-Path $tmp 'pw.txt'
-    [IO.File]::WriteAllText($passFile, $pass)
 
     # -------------------------------------------------- 5. locate keytool
     $keytool = $null
@@ -198,34 +194,43 @@ point JAVA_HOME at an existing installation, then re-run.
     # ------------------------------------------------ 6. build the JKS
     Remove-Item -LiteralPath $OutFile -Force -ErrorAction SilentlyContinue
 
-    $storepassArg = "-storepass:file$passFile"
-    for ($i = 0; $i -lt $certs.Count; $i++) {
-        $alias = 'chain-{0:D2}' -f $i
-        $pemFile = Join-Path $tmp ("chain-{0:D2}.pem" -f $i)
-        & $keytool importcert -noprompt -trustcacerts `
-            -keystore $OutFile -storetype JKS `
-            $storepassArg `
-            -alias $alias -file $pemFile
-        if ($LASTEXITCODE -ne 0) { Die "keytool failed importing certificate $i" }
+    # The password travels to keytool via an environment variable
+    # (-storepass:env), never as a command-line argument, so it does not show
+    # up in the process list (Task Manager / Get-Process). Verified syntax on
+    # OpenJDK and Oracle keytool builds.
+    $env:JKS_TRUSTSTORE_PASS = ***
+    try {
+        for ($i = 0; $i -lt $certs.Count; $i++) {
+            $alias = 'chain-{0:D2}' -f $i
+            $pemFile = Join-Path $tmp ("chain-{0:D2}.pem" -f $i)
+            & $keytool importcert -noprompt -trustcacerts `
+                -keystore $OutFile -storetype JKS `
+                -storepass:env JKS_TRUSTSTORE_PASS `
+                -alias $alias -file $pemFile
+            if ($LASTEXITCODE -ne 0) { Die "keytool failed importing certificate $i" }
+        }
+
+        # ------------------------------------------------------- 7. verify
+        Note ''
+        Note "Verifying keystore $OutFile :"
+        $listOut = & $keytool -list -v -keystore $OutFile -storetype JKS -storepass:env JKS_TRUSTSTORE_PASS 2>&1
+        if ($LASTEXITCODE -ne 0) { Die "keytool verification failed: $listOut" }
+        $listOut | Select-String -Pattern 'Alias name|Owner:|Issuer:|Valid from' |
+            ForEach-Object { Note ("  " + $_.Line.Trim()) }
+
+        $entryCount = (& $keytool -list -keystore $OutFile -storetype JKS -storepass:env JKS_TRUSTSTORE_PASS 2>$null |
+            Select-String -Pattern 'chain-').Count
+        if ($entryCount -ne $certs.Count) {
+            Die "keystore verification failed: expected $($certs.Count) entries, found $entryCount"
+        }
+
+        Note ''
+        Note "OK: wrote $($certs.Count) certificate(s) to $OutFile (JKS, password protected)."
+        Note 'Use it with:  -Djavax.net.ssl.trustStore={0} -Djavax.net.ssl.trustStorePassword=***' -f $OutFile
     }
-
-    # ------------------------------------------------------- 7. verify
-    Note ''
-    Note "Verifying keystore $OutFile :"
-    $listOut = & $keytool -list -v -keystore $OutFile -storetype JKS $storepassArg 2>&1
-    if ($LASTEXITCODE -ne 0) { Die "keytool verification failed: $listOut" }
-    $listOut | Select-String -Pattern 'Alias name|Owner:|Issuer:|Valid from' |
-        ForEach-Object { Note ("  " + $_.Line.Trim()) }
-
-    $entryCount = (& $keytool -list -keystore $OutFile -storetype JKS $storepassArg 2>$null |
-        Select-String -Pattern 'chain-').Count
-    if ($entryCount -ne $certs.Count) {
-        Die "keystore verification failed: expected $($certs.Count) entries, found $entryCount"
+    finally {
+        Remove-Item Env:JKS_TRUSTSTORE_PASS -ErrorAction SilentlyContinue
     }
-
-    Note ''
-    Note "OK: wrote $($certs.Count) certificate(s) to $OutFile (JKS, password protected)."
-    Note 'Use it with:  -Djavax.net.ssl.trustStore={0} -Djavax.net.ssl.trustStorePassword=***' -f $OutFile
 }
 finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
