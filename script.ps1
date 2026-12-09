@@ -156,8 +156,14 @@ for ($i = 0; $i -lt $certs.Count; $i++) {
     Note ("  Issuer  : {0}" -f $c.Issuer)
     Note ("  Valid   : {0} .. {1}" -f $c.NotBefore, $c.NotAfter)
     Note ("  Serial  : {0}" -f (($c.GetSerialNumber() | ForEach-Object { $_.ToString('X2') }) -join ''))
-    $sha256 = [Security.Cryptography.SHA256]::Create().ComputeHash($c.RawData)
-    Note ("  SHA256  : {0}" -f (($sha256 | ForEach-Object { $_.ToString('X2') }) -join ':'))
+    # Explicit [byte[]] cast: without it, some PowerShell hosts fail to pick an
+    # overload of SHA256.ComputeHash ("Multiple ambiguous overloads found").
+    try {
+        $sha256 = [Security.Cryptography.SHA256]::Create().ComputeHash([byte[]]$c.RawData)
+        Note ("  SHA256  : {0}" -f (($sha256 | ForEach-Object { $_.ToString('X2') }) -join ':'))
+    } catch {
+        Note '  SHA256  : (could not compute)'
+    }
 }
 
 # ------------------------------------- 4. write PEM files + password file
